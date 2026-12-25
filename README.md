@@ -1,183 +1,99 @@
-# Travlr Getaways - Full Stack Travel Booking App
+# Travlr Getaways
 
-A full-stack travel booking web application built with the **MEAN stack** (MongoDB, Express, Angular, Node.js). Features a customer-facing site for browsing trips and a secure admin SPA for managing trip data in real time.
+A shared trip catalog with two interfaces. Visitors browse server-rendered destinations. Staff use an Angular dashboard to add trips and edit the same records. Express and MongoDB provide the API and data store for both.
 
-> Built as part of CS-465: Full Stack Development at Southern New Hampshire University
+[Project case study](https://samimdawood.dev/projects/travlr-getaways/) · [API routes](app_api/routes/index.js) · [Angular client](app_admin/src/app) · [Local setup](#run-locally)
 
+| Visitor catalog | Staff dashboard |
+| --- | --- |
+| [![Public trip cards with destination images and descriptions](assets/trip-listing-page.png)](assets/trip-listing-page.png) | [![Angular dashboard with controls for editing trips](assets/admin-page.png)](assets/admin-page.png) |
 
+<details>
+<summary>See the add and edit forms</summary>
 
-## Screenshots
+| Add a trip | Edit a trip |
+| --- | --- |
+| [![Form for adding a new destination](assets/add-trip.png)](assets/add-trip.png) | [![Form populated with an existing trip](assets/update-trip.png)](assets/update-trip.png) |
 
-### Customer-Facing Trip Listing
+</details>
 
-![Trip Listing Page](assets/trip-listing-page.png)
+## Follow an edit through the stack
 
-### Admin Dashboard - Manage Trips
+Suppose a staff member changes the description of Gale Reef, one of the three [sample trips](data/trips.json).
 
-![Admin Dashboard](assets/admin-page.png)
+1. The [Angular edit form](app_admin/src/app/edit-trip/edit-trip.ts) uses the [trip data service](app_admin/src/app/services/trip-data.ts) to submit `PUT /api/trips/GALR210214`. An [HTTP interceptor](app_admin/src/app/utils/jwt-interceptor.ts) attaches the current bearer token.
+2. The [Express router](app_api/routes/index.js) sends the request through JWT middleware. The [trip controller](app_api/controllers/trips.js) looks up the record by code and updates it through the [Mongoose model](app_api/models/travlr.js).
+3. The next time a visitor opens `/travel`, the [server controller](app_server/controllers/travel.js) fetches the catalog from `GET /api/trips`. [Handlebars](app_server/views/travel.hbs) renders the updated description.
 
-### Add and Edit Trip Forms
+The shared API keeps database access in one place. Each client controls how it presents a trip. Angular handles form state and navigation in the browser, while the public page gets fresh data on each request.
 
-#### Add Trip
-![Add Trip](assets/add-trip.png)
+## Run locally
 
-#### Edit Trip
-![Edit Trip](assets/update-trip.png)
+Use Node.js 22.12 or later in the 22.x line, or Node.js 24, with npm and a local MongoDB instance. The Angular project includes its CLI. Both clients expect the API on port 3000, and Express allows the Angular origin on port 4200.
 
+> [!IMPORTANT]
+> This is a coursework application. Use an isolated development database and disposable test data. The current middleware logs authentication details. Keep the service off public networks and remove that logging before any shared deployment.
 
-## Features
+### 1. Install the API
 
-- Browse travel packages with pricing, images, and trip details
-- Manage trips through an Angular admin dashboard
-- Create, update, and delete trips with REST API endpoints
-- Protect admin routes using JWT authentication
-- Update UI data instantly with Angular data binding
-- Use reusable components and centralized API services
-
-
-## Architecture
-
-The app is split into two frontends sharing one backend:
-
-```
-                                ┌─────────────────────────┐        ┌──────────────────────────┐
-                                │   Customer Frontend     │        │     Admin SPA (Angular)  │
-                                │   Express + HTML/CSS    │        │   Components + Services  │
-                                └────────────┬────────────┘        └────────────┬─────────────┘
-                                             │                                  │
-                                             └──────────────┬───────────────────┘
-                                                            │  RESTful API (JSON)
-                                                  ┌─────────▼──────────┐
-                                                  │  Node.js + Express │
-                                                  │  Routes, Auth, API │
-                                                  └─────────┬──────────┘
-                                                            │
-                                                  ┌─────────▼──────────┐
-                                                  │      MongoDB       │
-                                                  │  Trips, Users DB   │
-                                                  └────────────────────┘
+```sh
+git clone https://github.com/SamimDW/CS465-Fullstack.git
+cd CS465-Fullstack
+npm ci
 ```
 
-## Why I Used the MEAN Stack
+Start MongoDB locally. The [database module](app_api/models/db.js) uses `mongodb://127.0.0.1/travlr` by default. If you override `DB_HOST`, set it in the shell before launching either process. The server imports the database module before loading dotenv.
 
-- MongoDB provides a flexible document model for trip and user data
-- Express handles routing and backend middleware
-- Angular powers the admin dashboard with reusable components and dynamic UI updates
-- Node.js allows the entire application to use JavaScript across the frontend and backend
+### 2. Load sample data if needed
 
+**The seed script deletes all trips in the selected database before inserting the three examples.** Skip this step if you want to keep existing trips. Run it only against a disposable database, from the repository root.
 
-## Technologies
-
-| Layer | Technology |
-|---|---|
-| Frontend (customer) | Express HTML, JavaScript, CSS |
-| Frontend (admin) | Angular, TypeScript |
-| Backend | Node.js, Express.js |
-| Database | MongoDB |
-| Auth | JWT (JSON Web Tokens) |
-| Testing | Postman, MongoDB Compass |
-| Version Control | Git, GitHub |
-
-
-## 📡 API Endpoints
-
-| Method | Endpoint | Auth Required | Description |
-|---|---|---|---|
-| GET | `/api/trips` | No | Fetch all trips |
-| GET | `/api/trips/:tripCode` | No | Fetch single trip |
-| POST | `/api/trips` | Yes | Create a new trip |
-| PUT | `/api/trips/:tripCode` | Yes | Update a trip |
-| DELETE | `/api/trips/:tripCode` | Yes | Delete a trip |
-| POST | `/api/login` | No | Authenticate user, returns JWT |
-| POST | `/api/register` | No | Register new admin user |
-
-
-## Getting Started
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) v16+
-- [MongoDB](https://www.mongodb.com/) (local install or [MongoDB Atlas](https://www.mongodb.com/atlas))
-- [Angular CLI](https://angular.io/cli) — `npm install -g @angular/cli`
-
-### Installation
-
-**1. Clone the repository**
-```bash
-git clone https://github.com/SamimDW/your-repo-name.git
-cd your-repo-name
+```sh
+node app_api/models/seed.js
 ```
 
-**2. Install backend dependencies**
-```bash
-npm install
-```
+### 3. Start the server and dashboard
 
-**3. Configure environment variables**
+Set `JWT_SECRET` in the server’s local environment to a fresh development-only value before testing sign-in. Keep it out of Git. Start the Express server from the root.
 
-Create a `.env` file in the root directory:
-```env
-MONGODB_URI=mongodb://localhost:27017/travlr
-JWT_SECRET=your_secret_key_here
-PORT=3000
-```
-
-**4. Seed the database** *(if a seed file is included)*
-```bash
-npm run seed
-```
-
-**5. Start the backend server**
-```bash
+```sh
 npm start
 ```
-> Server runs at `http://localhost:3000`
 
-**6. Install and run the Angular admin app**
-```bash
+In a second terminal, start the dashboard from the same repository.
+
+```sh
 cd app_admin
-npm install
-ng serve
+npm ci
+npm start
 ```
-> Admin SPA runs at `http://localhost:4200`
 
+Open the [public catalog](http://localhost:3000/travel), [JSON API](http://localhost:3000/api/trips) or [Angular dashboard](http://localhost:4200/). The sample data contains trips only. Login uses a separate test user.
 
-## Authentication
+## API and verification
 
-The admin SPA is protected by JWT authentication. To access trip management:
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/trips` | List trips as JSON |
+| GET | `/api/trips/:tripCode` | Return matching trips as an array |
+| POST | `/api/register` | Register a user with a name, email and password |
+| POST | `/api/login` | Authenticate a user and issue a JWT |
+| POST | `/api/trips` | Add a trip through the JWT middleware |
+| PUT | `/api/trips/:tripCode` | Update a trip through the JWT middleware |
 
-1. Navigate to `http://localhost:4200`
-2. Register a new admin account or log in with existing credentials
-3. On successful login, a JWT is stored and automatically attached to all protected API requests
-4. Unauthorized requests to protected routes return `401 Unauthorized`
+I used Postman to check API responses and MongoDB Compass to inspect stored documents. To trace the sample data yourself, start with two read-only requests.
 
+```sh
+curl http://localhost:3000/api/trips
+curl http://localhost:3000/api/trips/GALR210214
+```
 
-## Testing
+On a fresh seed, the first response lists three trips and the second contains Gale Reef. To verify an edit, change its description in the dashboard with a test account, repeat the second request and reload `/travel`. A new read checks the saved value independently of the form.
 
-API endpoints were tested with **Postman**. Key test cases included:
+The current scope covers browsing, adding and editing trips. Booking, payments, deletion and staff-specific roles are outside this version.
 
-- `GET /api/trips` returns all trips with correct structure
-- `PUT /api/trips/:tripCode` rejects requests without a valid JWT
-- `POST /api/trips` validates required fields and rejects malformed input
-- Invalid credentials on `/api/login` return `401` with no token issued
+## Course reflection
 
+I built Travlr Getaways for CS-465, Full Stack Development at Southern New Hampshire University. Working on the same trip in two frontends made the tradeoffs concrete. A server template was enough for the public listing. The dashboard benefited from reusable trip cards, shared services and separate form components. Testing the API independently helped me distinguish a rendering problem from a persistence problem.
 
-## Key Learnings
-
-- Architecting a full-stack application where two separate frontends share one API
-- Refactoring repeated HTML/JS logic into reusable Angular components and services
-- Implementing stateless authentication with JWT across protected routes
-- Understanding the tradeoffs between server-rendered pages (Express/HTML) and a SPA (Angular)
-- Practical experience with RESTful API design, Git workflows, and Agile development
-
-
-## Author
-
-**Samim Dawood**
-- GitHub: [@SamimDW](https://github.com/SamimDW)
-- LinkedIn: [samim-fnu](https://www.linkedin.com/in/samim-fnu/)
-
-
-## License
-
-This project was developed for academic purposes at Southern New Hampshire University (CS-465).
+[SamimDW on GitHub](https://github.com/SamimDW) · [LinkedIn](https://www.linkedin.com/in/samim-fnu/)
